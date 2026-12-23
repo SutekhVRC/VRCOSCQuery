@@ -38,6 +38,14 @@ const UNREGISTER_WAIT: Duration = Duration::from_millis(250);
 ///   `/avatar/change`, which is what tells VRChat to send avatar data.
 /// - `_osc._udp`: the OSC port itself, for other OSC tools.
 ///
+/// Each service has its own host name (`<app>.oscjson.local.` and
+/// `<app>.osc.local.`), as VRChat's own services have. With one host name
+/// for both, they share an A record, and mDNS sends a record at most once a
+/// second on an interface (RFC 6762 §6). VRChat asks for both services in
+/// the same instant, so one answer always lost its A record, and VRChat,
+/// which needs both resolved, never took the service up (seen 2026-12-23 on
+/// Windows: every round, for 11 minutes, one answer lacked its address).
+///
 /// Stops advertising when [stopped](Self::stop) or dropped.
 ///
 /// **Keep the OSC socket bound for as long as the app runs**, and reuse the
@@ -127,7 +135,10 @@ impl OscQueryService {
                 debug!("Couldn't disable IPv6 for mDNS: {}", e);
             }
             let label = dns_label(name);
-            let host = format!("{label}.local.");
+            // A host name per service, so each answer carries its own A
+            // record (see the type's docs)
+            let json_host = format!("{label}.oscjson.local.");
+            let osc_host = format!("{label}.osc.local.");
             let properties = [("txtvers", "1")];
             // No addresses: with addr_auto, mDNS fills in this machine's
             // interface addresses when registering
@@ -136,7 +147,7 @@ impl OscQueryService {
                 ServiceInfo::new(
                     OSC_JSON_SERVICE,
                     &label,
-                    &host,
+                    &json_host,
                     no_addresses,
                     http_addr.port(),
                     &properties[..],
@@ -145,7 +156,7 @@ impl OscQueryService {
                 ServiceInfo::new(
                     OSC_SERVICE,
                     &label,
-                    &host,
+                    &osc_host,
                     no_addresses,
                     osc_addr.port(),
                     &properties[..],
