@@ -73,3 +73,13 @@ These are bugs I find with the VRChat client's OSCQuery implementation.
 **Workaround:**
 - While advertising, also hold `127.0.0.1:9001` if it's free: bind it and don't read it. The OS drops the data once the socket's buffer is full, and VRChat's sends succeed. The same data arrives on the advertised port. If another app has 9001, that app is listening; try again now and then in case it lets go.
 - Also keep any gap in listening short: an app that unbinds its OSC port for even a second while VRChat sends (e.g. when switching listeners) can hit the limit.
+## One host name for both services loses an A record
+
+**Behaviour:**
+- VRChat asks for `_osc._udp` and `_oscjson._tcp` in the same instant, every 10 seconds, and only takes a service up once both resolve, address included. VRChat's own services use a host name each (`VRChat-Client-XXXXXX.osc.local` and `.oscjson.local`), and so does OVRToolkit.
+
+**Bug (Windows, tested 2026-12-23):**
+- With one host name for both services (`Hedon.local`), both answers carry the same A record. mDNS multicasts a record at most once a second per interface (RFC 6762 §6, which mdns-sd enforces), so the second answer always went out without its A record. In a capture of 66 rounds over 11 minutes, one answer lacked its address every time. VRChat made no HTTP request and sent no OSC; its log never said "Found new OSC Service". Whether it connected came down to timing, which is why it once seemed to take 20 to 30 seconds and this time never did.
+
+**Workaround:**
+- Give each service its own host name: `<app>.oscjson.local.` and `<app>.osc.local.` (from 0.2.1). Each answer then carries its own A record, and the rate limit never drops one.

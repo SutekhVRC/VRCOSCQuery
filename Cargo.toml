@@ -1,6 +1,6 @@
 [package]
 name = "vrcoscquery"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "OSCQuery for VRChat apps: advertise an OSC service so VRChat sends to it, and find and read VRChat's own OSCQuery service"
 
